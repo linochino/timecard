@@ -1019,6 +1019,7 @@ async function loadPersonalRecord() {
         const DOW = ['日','月','火','水','木','金','土']
         // 長期休業期間の判定（実働の休憩控除に使う）
         const inLongBreak = ds => longBreaks.some(b => ds >= b.from && ds <= b.to)
+        const today = todayStr()  // 未来の日を「打刻もれ」と判定しないための基準
         let rows = '', totalMins = 0, totalOver = 0
 
         for (let d = 1; d <= lastDay; d++) {
@@ -1037,19 +1038,29 @@ async function loadPersonalRecord() {
             const nakMins   = calcNakMinsFn(nakByDate[ds])
             const worked    = calcMinsFn(recs, inLongBreak(ds))
             const dayTotal  = worked + leaveMins - nakMins
-            if (!ci && !co && !leaveLabel) continue
             totalMins += dayTotal
             totalOver += Math.max(0, worked - 480)  // 1日8時間(480分)を超えた分
-            const color = (dow===0||dow===6) ? '#9ca3af' : '#374151'
+
+            const isHol = HOLIDAYS.has(ds)
+            const isSun = dow === 0, isSat = dow === 6
+            // 平日（土日祝でない・過去・有給等でない）＝本来打刻がある日
+            const isWorkday  = !isSun && !isSat && !isHol && ds <= today && !leaveLabel
+            const rowMissing = isWorkday && (!ci || !co)  // 打刻が欠けている
+            const dateColor  = (isSun || isHol) ? '#dc2626' : isSat ? '#2563eb' : '#374151'
+            const dateBg     = (isSun || isHol) ? '#fee2e2' : isSat ? '#dbeafe' : 'transparent'
+            const timeColor  = (isSun || isSat || isHol) ? '#9ca3af' : '#374151'
+            const miss = '<span style="color:#dc2626;font-weight:700">未</span>'
             const leaveBadge = leaveLabel
                 ? `<span style="background:#fbcfe8;color:#9d174d;font-size:9px;padding:1px 4px;border-radius:999px;font-weight:600;white-space:nowrap">${leaveLabel}</span>`
                 : ''
-            rows += `<tr style="border-bottom:1px solid #fce8ef;color:${color}">
-                <td style="padding:5px 6px;font-size:12px;white-space:nowrap;font-weight:600">${parseInt(mon)}/${d}（${DOW[dow]}）</td>
-                <td style="padding:5px 3px;font-size:12px;text-align:center">${ci ? fmt(ci.timestamp) : (leaveBadge||'-')}</td>
-                <td style="padding:5px 3px;font-size:12px;text-align:center">${bs ? fmt(bs.timestamp) : '-'}</td>
-                <td style="padding:5px 3px;font-size:12px;text-align:center">${be ? fmt(be.timestamp) : '-'}</td>
-                <td style="padding:5px 3px;font-size:12px;text-align:center">${co ? fmt(co.timestamp) : '-'}</td>
+            const ciCell = ci ? fmt(ci.timestamp) : (leaveLabel ? leaveBadge : (isWorkday ? miss : '-'))
+            const coCell = co ? fmt(co.timestamp) : (isWorkday ? miss : '-')
+            rows += `<tr style="border-bottom:1px solid #fce8ef;background:${rowMissing ? '#fff1f0' : '#fff'}">
+                <td style="padding:5px 6px;font-size:12px;white-space:nowrap;font-weight:700;color:${dateColor};background:${dateBg}">${parseInt(mon)}/${d}（${DOW[dow]}）</td>
+                <td style="padding:5px 3px;font-size:12px;text-align:center;color:${timeColor}">${ciCell}</td>
+                <td style="padding:5px 3px;font-size:12px;text-align:center;color:${timeColor}">${bs ? fmt(bs.timestamp) : '-'}</td>
+                <td style="padding:5px 3px;font-size:12px;text-align:center;color:${timeColor}">${be ? fmt(be.timestamp) : '-'}</td>
+                <td style="padding:5px 3px;font-size:12px;text-align:center;color:${timeColor}">${coCell}</td>
                 <td style="padding:5px 3px;font-size:13px;text-align:center;font-weight:700;color:#c05070">${dayTotal > 0 ? toHHMMFn(dayTotal) : '-'}</td>
             </tr>`
         }
@@ -1080,7 +1091,12 @@ async function loadPersonalRecord() {
                     <th style="padding:6px 3px;font-size:10px;color:#c05070;text-align:center">勤務</th>
                 </tr></thead>
                 <tbody>${rows}</tbody>
-            </table>` + buildCarTable(carRecords, parseInt(mon))
+            </table>
+            <div style="margin-top:8px;font-size:11px;color:#6b7280;display:flex;gap:14px;flex-wrap:wrap;justify-content:center">
+                <span><span style="color:#dc2626;font-weight:700">■</span> 日・祝</span>
+                <span><span style="color:#2563eb;font-weight:700">■</span> 土</span>
+                <span><span style="color:#dc2626;font-weight:700">未</span> ＝ 打刻もれ（赤い行）</span>
+            </div>` + buildCarTable(carRecords, parseInt(mon))
 
     } catch(e) {
         document.getElementById('personal-tbl').innerHTML = `<div class="err">エラー: ${e.message}</div>`
