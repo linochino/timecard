@@ -29,8 +29,9 @@ const CONFIG = {
 
 // シフト種類 → 勤務時間区分・勤務時間・サービス提供時間 の対応表
 // （申請書フォーマット用。初期値。必要に応じて調整してください）
-//   区分 ①9:00-18:00 / ②9:00-13:00 / ③14:00-18:00 / ④休日
-//   サービス a 9:20-12:00 / b 14:00-17:00 / c 休日
+//   区分 ①9:00-18:00 / ②9:00-13:00 / ③14:00-18:00 / ⑤8:30-16:30(長期休業)
+//   サービス a 9:20-12:00 / b 14:00-17:00
+//   休日（土日祝・固定休・有給など）は記号を入れず、灰色で塗りつぶす
 const SHIFT_MAP = {
   '日勤':     { code: '①', hours: 8, service: 'ab' },
   '午前':     { code: '②', hours: 4, service: 'a'  },
@@ -38,13 +39,18 @@ const SHIFT_MAP = {
   '変則':     { code: '①', hours: 8, service: 'ab' },
   '春夏':     { code: '①', hours: 8, service: 'ab' },
   '長期':     { code: '⑤', hours: 7, service: 'ab' },  // 長期休業（8:30-16:30）
-  '休':       { code: '④', hours: 0, service: 'c'  },
-  '有給':     { code: '④', hours: 0, service: 'c'  },
-  'AM有休':   { code: '④', hours: 0, service: 'c'  },
-  'PM有休':   { code: '④', hours: 0, service: 'c'  },
-  '時間有給': { code: '④', hours: 0, service: 'c'  },
+  // 休みは記号を入れず空欄にし、セルを灰色で塗る（REST_BG）
+  '休':       { code: '', hours: 0, service: '' },
+  '有給':     { code: '', hours: 0, service: '' },
+  'AM有休':   { code: '', hours: 0, service: '' },
+  'PM有休':   { code: '', hours: 0, service: '' },
+  '時間有給': { code: '', hours: 0, service: '' },
   '研修':     { code: '①', hours: 8, service: 'ab' }
 }
+
+// 休み（勤務なし）のセルの塗りつぶし色。土日祝・固定休・有給などに使う
+const REST_BG   = '#d9d9d9'
+const REST_HDR_BG = '#c9c9c9'   // 土日祝のヘッダー（日付・曜日）
 
 // 祝日（HTML側と同じ。シフト未設定日を「休」にする判定に使う）
 const HOLIDAYS = {
@@ -839,18 +845,25 @@ function generateScheduleSheet(month) {
   hdr1[TOTAL_COL - 1] = '合計時間'; hdr1[AVG_COL - 1] = '週平均'; hdr1[FTE_COL - 1] = '常勤換算'
   rows.push(hdr1); rows.push(hdr2)
 
-  // 各スタッフ＝2行（上段=勤務時間区分①〜④ / 下段=サービス提供 a/b/c）
+  // 各スタッフ＝2行（上段=勤務時間区分①〜③⑤ / 下段=サービス提供 a/b）
   const empRowStart = []
+  const dayBg = []   // 日付セルの背景色（休みは灰色）
   for (const emp of emps) {
     const up = blankRow(), low = blankRow()
     up[0] = emp.job; up[1] = emp.empType; up[2] = emp.name
     let total = 0
+    const bgUp = [], bgLow = []
     for (let i = 0; i < N; i++) {
       const info = resolveShift(emp, days[i])
-      up[FIRST_DAY_COL - 1 + i]  = info.code
-      low[FIRST_DAY_COL - 1 + i] = info.service
+      const isRest = info.hours === 0    // 休み（土日祝・固定休・有給など）
+      // 休みは記号を入れず空欄にし、セルを灰色で塗る
+      up[FIRST_DAY_COL - 1 + i]  = isRest ? '' : info.code
+      low[FIRST_DAY_COL - 1 + i] = isRest ? '' : info.service
       total += info.hours
+      const bg = isRest ? REST_BG : '#ffffff'
+      bgUp.push(bg); bgLow.push(bg)
     }
+    dayBg.push(bgUp); dayBg.push(bgLow)
     const avg = total / N * 7  // 暦月対応：月合計 ÷ 暦日数 × 7
     const fte = CONFIG.常勤週標準時間 ? avg / CONFIG.常勤週標準時間 : 0
     up[TOTAL_COL - 1] = total
@@ -863,8 +876,8 @@ function generateScheduleSheet(month) {
   // 空行＋凡例
   rows.push(blankRow())
   const legend = [
-    '【勤務時間区分】　①9:00〜18:00　②9:00〜13:00　③14:00〜18:00　④休日　⑤8:30〜16:30（長期休業）',
-    '【サービス提供時間】　a 9:20〜12:00　　b 14:00〜17:00　　c 休日',
+    '【勤務時間区分】　①9:00〜18:00　②9:00〜13:00　③14:00〜18:00　⑤8:30〜16:30（長期休業）　※灰色は休み',
+    '【サービス提供時間】　a 9:20〜12:00　　b 14:00〜17:00',
     '【勤務形態区分】　A：常勤で専従　B：常勤で兼務　C：常勤以外で専従　D：常勤以外で兼務'
   ]
   const legendStartRow = rows.length + 1
@@ -916,16 +929,17 @@ function generateScheduleSheet(month) {
     .setBorder(true, true, true, true, true, true)
     .setFontSize(9).setVerticalAlignment('middle')
   if (emps.length > 0) {
-    sh.getRange(HEADER_ROWS + 1, FIRST_DAY_COL, emps.length * 2, N).setHorizontalAlignment('center')
+    sh.getRange(HEADER_ROWS + 1, FIRST_DAY_COL, emps.length * 2, N)
+      .setHorizontalAlignment('center').setBackgrounds(dayBg)
     sh.getRange(HEADER_ROWS + 1, 1, emps.length * 2, 3).setHorizontalAlignment('left')
     sh.getRange(HEADER_ROWS + 1, TOTAL_COL, emps.length * 2, 3).setHorizontalAlignment('center')
   }
 
-  // 週末・祝日の色をヘッダー日付列に
+  // 土日祝のヘッダー日付列も灰色に
   for (let i = 0; i < N; i++) {
-    const col = FIRST_DAY_COL + i
-    if (days[i].dow === 0 || days[i].holiday) sh.getRange(3, col, 2, 1).setBackground('#fde2e2')
-    else if (days[i].dow === 6)               sh.getRange(3, col, 2, 1).setBackground('#e2ecfd')
+    if (days[i].dow === 0 || days[i].dow === 6 || days[i].holiday) {
+      sh.getRange(3, FIRST_DAY_COL + i, 2, 1).setBackground(REST_HDR_BG)
+    }
   }
 
   // 列幅
