@@ -304,10 +304,22 @@
             <div id="hours-row" style="display:none">
                 <label>⏰ 使用時間数</label>
                 <select id="req-hours">
-                    <option value="1">1時間</option><option value="2">2時間</option>
-                    <option value="3">3時間</option><option value="4">4時間</option>
-                    <option value="5">5時間</option><option value="6">6時間</option>
-                    <option value="7">7時間</option><option value="8">8時間</option>
+                    <option value="0.5">30分</option>
+                    <option value="1">1時間</option>
+                    <option value="1.5">1時間30分</option>
+                    <option value="2">2時間</option>
+                    <option value="2.5">2時間30分</option>
+                    <option value="3">3時間</option>
+                    <option value="3.5">3時間30分</option>
+                    <option value="4">4時間</option>
+                    <option value="4.5">4時間30分</option>
+                    <option value="5">5時間</option>
+                    <option value="5.5">5時間30分</option>
+                    <option value="6">6時間</option>
+                    <option value="6.5">6時間30分</option>
+                    <option value="7">7時間</option>
+                    <option value="7.5">7時間30分</option>
+                    <option value="8">8時間</option>
                 </select>
             </div>
             <div id="nakamuke-row" style="display:none">
@@ -796,7 +808,7 @@ async function submitRequest() {
     const date  = document.getElementById('req-date').value
     const type  = document.getElementById('req-type').value
     let reason  = document.getElementById('req-reason').value
-    let hours   = (type === '時間有給' || type === '残業') ? parseInt(document.getElementById('req-hours').value) : 0
+    let hours   = (type === '時間有給' || type === '残業') ? parseFloat(document.getElementById('req-hours').value) : 0
     if (!date) return alert('日付を選択してください')
     if (type === '中抜け') {
         const bs = document.getElementById('nak-start').value
@@ -1025,7 +1037,7 @@ async function loadPersonalRecord() {
         // 長期休業期間の判定（実働の休憩控除に使う）
         const inLongBreak = ds => longBreaks.some(b => ds >= b.from && ds <= b.to)
         const today = todayStr()  // 未来の日を「打刻もれ」と判定しないための基準
-        let rows = '', totalMins = 0, totalOver = 0, workDays = 0, totalOt = 0
+        let rows = '', totalMins = 0, workDays = 0, totalOt = 0
 
         for (let d = 1; d <= lastDay; d++) {
             const ds = `${month}-${String(d).padStart(2,'0')}`
@@ -1045,7 +1057,6 @@ async function loadPersonalRecord() {
             const dayTotal  = worked + leaveMins - nakMins
             const otHours   = overtimeByDate[ds] || 0   // 承認された残業（時間）
             totalMins += dayTotal
-            totalOver += Math.max(0, worked - 480)  // 1日8時間(480分)を超えた分
             totalOt += otHours                      // 残業（承認申請分）合計
             if (ci || co) workDays++               // 出勤日数（打刻のあった日）
 
@@ -1086,10 +1097,6 @@ async function loadPersonalRecord() {
         <tr style="background:#fff0f4;font-weight:700">
             <td style="padding:6px 6px;font-size:13px" colspan="5">合計勤務時間</td>
             <td style="padding:6px 3px;font-size:14px;text-align:center;color:#c05070">${toHHMMFn(totalMins)}</td>
-        </tr>
-        <tr style="background:#fff0f4;font-weight:700">
-            <td style="padding:6px 6px;font-size:12px;color:#9d5050" colspan="5">うち超過分（1日8時間を超えた分）</td>
-            <td style="padding:6px 3px;font-size:13px;text-align:center;color:#dc2626">${totalOver > 0 ? toHHMMFn(totalOver) : '-'}</td>
         </tr>
         <tr style="background:#fff0f4;font-weight:700">
             <td style="padding:6px 6px;font-size:13px;color:#dc2626" colspan="5">残業（承認された申請分）</td>
