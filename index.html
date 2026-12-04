@@ -787,16 +787,27 @@ async function submitCar() {
     } catch(e) { alert('エラー: ' + e.message) }
 }
 
+let submitting = false  // 二重送信を防ぐ（送信中は再送信しない）
+
 async function submitRequest() {
+    if (submitting) return
     const date   = document.getElementById('req-date').value
     const reason = document.getElementById('req-reason').value
     const hours  = parseFloat(document.getElementById('req-hours').value)
     if (!date) return alert('日付を選択してください')
+    const btn = (typeof event !== 'undefined' && event) ? event.target : null
+    submitting = true
+    if (btn) { btn.disabled = true; btn.textContent = '送信中…' }
     try {
         await gasPost({ action:'request', employee_id:selEmp.id, date, requested_type:'残業',
             reason, requested_hours:hours, status:'pending' })
         showOk('残業を申請しました', selEmp.name + '　' + date, hours + '時間', '承認後に反映されます 🌸')
-    } catch(e) { alert('エラー: ' + e.message) }
+    } catch(e) {
+        alert('エラー: ' + e.message)
+    } finally {
+        submitting = false
+        if (btn) { btn.disabled = false; btn.textContent = '✉️ 申請する' }
+    }
 }
 
 function showOk(act, who, time, msg) {
