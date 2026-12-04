@@ -117,11 +117,12 @@
         }
         .req-form select:focus, .req-form input:focus, .req-form textarea:focus { border-color: #111827; background: white; }
         .req-form textarea { height: 80px; resize: none; }
-        /* iOS Safari の日付/時刻入力が大きく・ズレて見えるのを他の入力欄と揃える */
+        /* iOS Safari の日付/時刻入力を他の入力欄（selectなど）と同じ高さ・左寄せに揃える */
         .req-form input[type="date"], .req-form input[type="time"] {
             -webkit-appearance: none; appearance: none;
-            min-height: 48px; line-height: 1.2; text-align: left;
+            text-align: left; height: auto;
         }
+        .req-form input[type="date"]::-webkit-date-and-time-value { text-align: left; }
         .req-submit {
             width: 100%; padding: 15px; background: #111827;
             color: white; border: none; border-radius: 12px;
