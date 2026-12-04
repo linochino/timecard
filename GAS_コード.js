@@ -366,7 +366,10 @@ function handleInit(params) {
     }))
 
   // 今日の打刻状況（今日の行だけ軽く読む）
-  return { teams, employees, attendance: getTodayStatusList(today), longBreaks: getLongBreaks() }
+  // 承認待ちの申請件数（管理画面バッジ用）
+  const pendingCount = sheetToObjects('requests').filter(r => r['ステータス'] === '承認待ち').length
+
+  return { teams, employees, attendance: getTodayStatusList(today), longBreaks: getLongBreaks(), pendingCount }
 }
 
 // 打刻記録取得（月次集計用）
