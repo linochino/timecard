@@ -271,63 +271,42 @@
                 <div class="act-time" id="t-co"></div>
             </div>
         </div>
-        <button class="req-btn" onclick="goReq()">📝 シフト変更申請</button>
-        <button class="req-btn" style="margin-top:10px;color:#5a8a5a;border-color:#bbe0bb" onclick="goCar()">🚗 自車使用申請</button>
+        <button class="req-btn" onclick="goReq()">⏱ 残業申請</button>
         <button class="req-btn" style="margin-top:10px;color:#e07050;border-color:#fed7aa" onclick="goFix()">⏰ 打刻補正申請（押し忘れ）</button>
-        <button class="req-btn" style="margin-top:10px;color:#7c6090;border-color:#ddd1f0" onclick="goShiftView()">📅 今月のシフト表</button>
         <button class="req-btn" style="margin-top:10px;color:#b05080;border-color:#f9a8d4" onclick="goMyRecord()">📊 自分の勤務記録</button>
     </div>
 
-    <!-- シフト変更申請 -->
+    <!-- 残業申請 -->
     <div id="v-req" class="hidden">
         <button class="back-btn" onclick="show('v-act')">← 戻る</button>
         <div class="sel-card">
-            <div class="sel-card-deco">🌸 🌼 🌸</div>
+            <div class="sel-card-deco">⏱ 残業申請</div>
             <div class="sel-name" id="req-name"></div>
-            <div class="sel-status">シフト変更申請</div>
         </div>
         <div class="req-form">
             <label>📅 日付</label>
             <input type="date" id="req-date">
-            <label>✏️ 変更内容</label>
-            <select id="req-type" onchange="toggleHours()">
-                <option value="有給">有給（全日）</option>
-                <option value="AM有休">AM有休（午前休）</option>
-                <option value="PM有休">PM有休（午後休）</option>
-                <option value="時間有給">時間有給（1時間〜）</option>
-                <option value="変則">変則</option>
-                <option value="中抜け">中抜け（外出・減給）</option>
-                <option value="研修">研修</option>
-                <option value="休">休み</option>
-                <option value="残業">残業（時間数を入力）</option>
+            <label>⏰ 残業時間</label>
+            <select id="req-hours">
+                <option value="0.5">30分</option>
+                <option value="1">1時間</option>
+                <option value="1.5">1時間30分</option>
+                <option value="2">2時間</option>
+                <option value="2.5">2時間30分</option>
+                <option value="3">3時間</option>
+                <option value="3.5">3時間30分</option>
+                <option value="4">4時間</option>
+                <option value="4.5">4時間30分</option>
+                <option value="5">5時間</option>
+                <option value="5.5">5時間30分</option>
+                <option value="6">6時間</option>
+                <option value="6.5">6時間30分</option>
+                <option value="7">7時間</option>
+                <option value="7.5">7時間30分</option>
+                <option value="8">8時間</option>
             </select>
-            <div id="hours-row" style="display:none">
-                <label>⏰ 使用時間数</label>
-                <select id="req-hours">
-                    <option value="0.5">30分</option>
-                    <option value="1">1時間</option>
-                    <option value="1.5">1時間30分</option>
-                    <option value="2">2時間</option>
-                    <option value="2.5">2時間30分</option>
-                    <option value="3">3時間</option>
-                    <option value="3.5">3時間30分</option>
-                    <option value="4">4時間</option>
-                    <option value="4.5">4時間30分</option>
-                    <option value="5">5時間</option>
-                    <option value="5.5">5時間30分</option>
-                    <option value="6">6時間</option>
-                    <option value="6.5">6時間30分</option>
-                    <option value="7">7時間</option>
-                    <option value="7.5">7時間30分</option>
-                    <option value="8">8時間</option>
-                </select>
-            </div>
-            <div id="nakamuke-row" style="display:none">
-                <label>🚶 外出した時間</label><input type="time" id="nak-start">
-                <label>🏃 戻ってきた時間</label><input type="time" id="nak-end">
-            </div>
             <label>💬 理由・コメント（任意）</label>
-            <textarea id="req-reason" placeholder="例：外部研修のため、通院のため など"></textarea>
+            <textarea id="req-reason" placeholder="例：会議が延びたため など"></textarea>
             <button class="req-submit" onclick="submitRequest()">✉️ 申請する</button>
         </div>
     </div>
@@ -718,20 +697,9 @@ function show(id) {
 
 function goReq() {
     document.getElementById('req-name').textContent = selEmp.name
-    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1)
-    document.getElementById('req-date').value = tomorrow.toLocaleDateString('sv-SE')
+    document.getElementById('req-date').value = todayStr()  // 残業はその日の申請が多いので今日を初期値に
     document.getElementById('req-reason').value = ''
-    document.getElementById('nak-start').value = ''
-    document.getElementById('nak-end').value   = ''
-    document.getElementById('hours-row').style.display    = 'none'
-    document.getElementById('nakamuke-row').style.display = 'none'
     show('v-req')
-}
-
-function toggleHours() {
-    const type = document.getElementById('req-type').value
-    document.getElementById('hours-row').style.display    = (type === '時間有給' || type === '残業') ? 'block' : 'none'
-    document.getElementById('nakamuke-row').style.display = type === '中抜け'   ? 'block' : 'none'
 }
 
 function goFix() {
@@ -805,21 +773,14 @@ async function submitCar() {
 }
 
 async function submitRequest() {
-    const date  = document.getElementById('req-date').value
-    const type  = document.getElementById('req-type').value
-    let reason  = document.getElementById('req-reason').value
-    let hours   = (type === '時間有給' || type === '残業') ? parseFloat(document.getElementById('req-hours').value) : 0
+    const date   = document.getElementById('req-date').value
+    const reason = document.getElementById('req-reason').value
+    const hours  = parseFloat(document.getElementById('req-hours').value)
     if (!date) return alert('日付を選択してください')
-    if (type === '中抜け') {
-        const bs = document.getElementById('nak-start').value
-        const be = document.getElementById('nak-end').value
-        if (!bs || !be) return alert('外出した時間と戻ってきた時間を入力してください')
-        reason = JSON.stringify({ break_start:bs, break_end:be, comment:reason })
-    }
     try {
-        await gasPost({ action:'request', employee_id:selEmp.id, date, requested_type:type,
+        await gasPost({ action:'request', employee_id:selEmp.id, date, requested_type:'残業',
             reason, requested_hours:hours, status:'pending' })
-        showOk('シフト変更申請を送りました', selEmp.name + '　' + date + '　' + type, '申請完了 ✓', '確認後に反映されます 🌸')
+        showOk('残業を申請しました', selEmp.name + '　' + date, hours + '時間', '承認後に反映されます 🌸')
     } catch(e) { alert('エラー: ' + e.message) }
 }
 
