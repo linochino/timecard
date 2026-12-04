@@ -395,7 +395,7 @@ function handleGetAttendance(params) {
 // 申請データ取得（月次集計用）
 function handleGetRequests(params) {
   const { empId, from, to, status } = params
-  const types = ['有給', 'AM有休', 'PM有休', '時間有給', '研修', '中抜け', '自車使用', '打刻補正']
+  const types = ['有給', 'AM有休', 'PM有休', '時間有給', '研修', '中抜け', '自車使用', '打刻補正', '残業']
   const data = sheetToObjects('requests')
     .filter(r => {
       if (String(r['スタッフID']) !== empId) return false
@@ -619,7 +619,7 @@ function summarizeRequest(type, reason, hours) {
     const range = (obj.break_start || '') + '〜' + (obj.break_end || '')
     return [range, obj.comment].filter(String).join(' / ')
   }
-  if (type === '時間有給') {
+  if (type === '時間有給' || type === '残業') {
     return (hours ? hours + '時間' : '') + (reason ? ' ' + reason : '')
   }
   if (obj && obj.comment) return obj.comment
