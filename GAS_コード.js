@@ -431,7 +431,7 @@ function handleGetPendingRequests() {
     .map(r => ({
       id:      String(r['ID']),
       name:    r['名前'],
-      date:    r['日付'],
+      date:    normDate(r['日付']),  // 日付型でも yyyy-MM-dd に揃える（1日ズレ防止）
       type:    r['種類'],
       summary: r['内容']
     }))
