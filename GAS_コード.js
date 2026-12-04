@@ -250,22 +250,26 @@ function getAttendanceRecords() {
     '出勤': 'clock_in', '休憩イン': 'break_start',
     '休憩アウト': 'break_end', '退勤': 'clock_out'
   }
+  // スタッフID が空の手入力行でも、名前からIDを補えるようにする
+  const idByName = {}
+  for (const e of sheetToObjects('employees')) {
+    if (e['名前']) idByName[String(e['名前']).trim()] = String(e['ID'])
+  }
   const out = []
   for (const r of sheetToObjects('attendance')) {
     const date  = normDate(r['日付'])
-    const empId = String(r['スタッフID'] || '')
     const name  = r['スタッフ名'] || ''
+    let empId   = String(r['スタッフID'] || '')
+    if (!empId && name) empId = idByName[String(name).trim()] || ''  // 名前からID補完（手入力対応）
     for (const col in COL_TO_TYPE) {
       const v = r[col]
-      if (v) {
-        out.push({
-          employee_id:   empId,
-          employee_name: name,
-          type:          COL_TO_TYPE[col],
-          date:          date,
-          timestamp:     toIso(v)
-        })
-      }
+      if (!v) continue
+      // 時刻は「日付列の日付 ＋ 打刻セルの時刻」で組み立てる
+      // （手入力の時刻でも、実打刻でも、正しい日付＋時刻になる）
+      const ts = (v instanceof Date && date)
+        ? date + 'T' + Utilities.formatDate(v, 'Asia/Tokyo', 'HH:mm:ss') + '+09:00'
+        : toIso(v)
+      out.push({ employee_id: empId, employee_name: name, type: COL_TO_TYPE[col], date: date, timestamp: ts })
     }
   }
   return out
