@@ -399,14 +399,15 @@ function handleGetRequests(params) {
   const data = sheetToObjects('requests')
     .filter(r => {
       if (String(r['スタッフID']) !== empId) return false
-      if (r['日付'] < from || r['日付'] > to) return false
+      const d = normDate(r['日付'])   // 日付型でも文字列でも yyyy-MM-dd に揃える
+      if (d < from || d > to) return false
       if (status && r['ステータス'] !== status) return false
       if (!types.includes(r['種類'])) return false
       return true
     })
     .map(r => ({
       employee_id:     String(r['スタッフID']),
-      date:            r['日付'],
+      date:            normDate(r['日付']),  // 勤務記録側の日付と一致させる
       requested_type:  r['種類'],
       reason:          r['詳細データ'],   // 生データ（中抜け・自車のJSON解析用）
       summary:         r['内容'],         // 人が読める要約
